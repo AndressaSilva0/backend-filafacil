@@ -117,6 +117,14 @@ export class PatientService {
       });
 
       if (existing) {
+        if (
+          data.name &&
+          existing.name.trim().toLowerCase() !== data.name.trim().toLowerCase()
+        ) {
+          throw new Error(
+            `CPF ou Cartão SUS já cadastrado para outro paciente (${existing.name}).`
+          );
+        }
         return existing;
       }
     }

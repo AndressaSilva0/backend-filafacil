@@ -60,6 +60,16 @@ export class TicketService {
           ].filter((cond) => Object.keys(cond).length > 0),
         },
       });
+
+      if (
+        patient &&
+        name &&
+        patient.name.trim().toLowerCase() !== name.toLowerCase()
+      ) {
+        throw new Error(
+          `CPF ou Cartão SUS já cadastrado para outro paciente (${patient.name}). Utilize a busca para selecioná-lo ou informe outro CPF/CNS.`
+        );
+      }
     }
 
     const priorityInfo = resolvePriorityDetails(data.priority, data.specialCondition);
