@@ -48,6 +48,10 @@ export class UserService {
     if (data.avatarUrl !== undefined) updateData.avatarUrl = data.avatarUrl;
 
     if (data.role) {
+      const currentUser = await prisma.user.findUnique({
+        where: { id: userId },
+        select: { role: true },
+      });
       const roleUpper = data.role.toUpperCase();
       if (roleUpper.includes("MEDIC")) updateData.role = Role.MEDICO;
       else if (roleUpper.includes("ENFERM")) updateData.role = Role.ENFERMEIRO;
@@ -55,8 +59,9 @@ export class UserService {
       else if (roleUpper.includes("DENT")) updateData.role = Role.DENTISTA;
       else if (roleUpper.includes("COORD")) updateData.role = Role.COORDENADOR;
       else if (roleUpper.includes("ACS")) updateData.role = Role.ACS;
-      else if (roleUpper.includes("ADMIN")) updateData.role = Role.ADMIN;
-      else if (roleUpper.includes("RECEP")) updateData.role = Role.RECEPCIONISTA;
+      else if (roleUpper.includes("ADMIN") && currentUser?.role === Role.ADMIN) {
+        updateData.role = Role.ADMIN;
+      } else if (roleUpper.includes("RECEP")) updateData.role = Role.RECEPCIONISTA;
     }
 
     const updated = await prisma.user.update({

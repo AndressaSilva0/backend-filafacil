@@ -9,6 +9,7 @@ import roomRoutes from "./room.routes";
 import tvRoutes from "./tv.routes";
 import statsRoutes from "./stats.routes";
 import historyRoutes from "./history.routes";
+import adminRoutes from "./admin.routes";
 
 const router = Router();
 
@@ -32,6 +33,7 @@ router.get("/", (_req, res) => {
       tv: "/api/tv",
       stats: "/api/stats",
       history: "/api/history",
+      admin: "/api/admin",
     },
   });
 });
@@ -75,5 +77,6 @@ router.use("/api/rooms", roomRoutes);
 router.use("/api/tv", tvRoutes);
 router.use("/api/stats", statsRoutes);
 router.use("/api/history", historyRoutes);
+router.use("/api/admin", adminRoutes);
 
 export default router;

@@ -191,10 +191,15 @@ async function runTests() {
     }
   });
 
-  // 7. Salas: Listagem e Associação de Profissional
+  // 7. Salas & Administração: RBAC (Somente ADMIN) + Gestão de Profissionais e Salas
   let testRoomId = "";
   let originalRoomProfessional: string | null = null;
   let originalRoomUserId: string | null = null;
+  let adminToken = "";
+  let tempAdminId = "";
+  let tempProfId = "";
+  let tempCustomRoomId = "";
+
   await assert("Rooms: Listar salas de atendimento (GET /api/rooms)", async () => {
     const res = await fetch(`${baseUrl}/api/rooms`);
     const data = await res.json();
@@ -206,20 +211,100 @@ async function runTests() {
     originalRoomUserId = data[0].assignedUserId || null;
   });
 
-  await assert("Rooms: Vincular profissional à sala (POST /api/rooms/:id/assign)", async () => {
-    const res = await fetch(`${baseUrl}/api/rooms/${testRoomId}/assign`, {
+  await assert("RBAC: Usuário comum (MEDICO) bloqueado em rotas ADMIN (403)", async () => {
+    const resProf = await fetch(`${baseUrl}/api/admin/professionals`, {
+      headers: { Authorization: `Bearer ${authToken}` },
+    });
+    const resRoom = await fetch(`${baseUrl}/api/rooms/${testRoomId}/assign`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${authToken}`,
       },
+      body: JSON.stringify({ professionalName: "Sem Permissão" }),
+    });
+    if (resProf.status !== 403 || resRoom.status !== 403) {
+      throw new Error(`Esperava 403 para não-ADMIN, recebeu ${resProf.status} e ${resRoom.status}`);
+    }
+  });
+
+  await assert("Admin: Registrar e autenticar conta ADMIN temporária", async () => {
+    const adminRes = await fetch(`${baseUrl}/api/auth/register`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        professionalName: "Dr. Teste Automatizado",
+        name: "Admin Teste E2E",
+        cpf: generateRandomValidCPF(),
+        email: `admin.e2e.${randomSuffix}@filafacil.ubs`,
+        password: "adminPassword123",
+        role: "ADMIN",
+        unit: "UBS Centro - Dr. José Silva",
+        acceptedTerms: true,
+      }),
+    });
+    const data = await adminRes.json();
+    if (adminRes.status !== 201 || !data.token || data.user.role !== "ADMIN") {
+      throw new Error("Falha ao criar conta ADMIN de teste");
+    }
+    adminToken = data.token;
+    tempAdminId = data.user.id;
+  });
+
+  await assert("Admin: Cadastrar profissional rápido (POST /api/admin/professionals)", async () => {
+    const res = await fetch(`${baseUrl}/api/admin/professionals`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${adminToken}`,
+      },
+      body: JSON.stringify({
+        name: "Dr. João E2E Real",
+        role: "MEDICO",
+        registrationNumber: "CRM-MA 99999",
+        unit: "UBS Centro - Dr. José Silva",
       }),
     });
     const data = await res.json();
-    if (res.status !== 200 || data.room.assignedProfessional !== "Dr. Teste Automatizado") {
-      throw new Error("Falha ao vincular profissional");
+    if (res.status !== 201 || !data.professional?.id) {
+      throw new Error(`Falha ao cadastrar profissional: ${JSON.stringify(data)}`);
+    }
+    tempProfId = data.professional.id;
+  });
+
+  await assert("Admin: Criar nova sala e vincular profissional real", async () => {
+    const resRoom = await fetch(`${baseUrl}/api/rooms`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${adminToken}`,
+      },
+      body: JSON.stringify({
+        name: `Consultório E2E ${randomSuffix}`,
+        label: "Consultório Teste",
+        defaultService: "CLINICO_GERAL",
+        assignedUserId: tempProfId,
+      }),
+    });
+    const dataRoom = await resRoom.json();
+    if (resRoom.status !== 201 || !dataRoom.room?.id) {
+      throw new Error(`Falha ao criar sala como ADMIN: ${JSON.stringify(dataRoom)}`);
+    }
+    tempCustomRoomId = dataRoom.room.id;
+
+    const resAssign = await fetch(`${baseUrl}/api/rooms/${testRoomId}/assign`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${adminToken}`,
+      },
+      body: JSON.stringify({
+        userId: tempProfId,
+        professionalName: "Dr. João E2E Real",
+      }),
+    });
+    const dataAssign = await resAssign.json();
+    if (resAssign.status !== 200 || dataAssign.room.assignedProfessional !== "Dr. João E2E Real") {
+      throw new Error("Falha ao vincular profissional à sala como ADMIN");
     }
   });
 
@@ -526,6 +611,12 @@ async function runTests() {
 
   // 17. Limpeza automática dos registros efêmeros criados nesta execução de teste
   try {
+    if (tempCustomRoomId) {
+      await fetch(`${baseUrl}/api/rooms/${tempCustomRoomId}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${adminToken}` },
+      });
+    }
     if (testRoomId) {
       await prisma.room.update({
         where: { id: testRoomId },
@@ -541,8 +632,9 @@ async function runTests() {
     if (createdPatientIds.length > 0) {
       await prisma.patient.deleteMany({ where: { id: { in: createdPatientIds } } });
     }
-    if (operatorId) {
-      await prisma.user.deleteMany({ where: { id: operatorId } });
+    const usersToDelete = [operatorId, tempProfId, tempAdminId].filter(Boolean);
+    if (usersToDelete.length > 0) {
+      await prisma.user.deleteMany({ where: { id: { in: usersToDelete } } });
     }
   } catch (cleanupErr) {
     console.warn("⚠️ Aviso durante limpeza de dados de teste:", cleanupErr);

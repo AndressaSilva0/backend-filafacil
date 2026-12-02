@@ -104,3 +104,21 @@ export async function optionalAuthMiddleware(
   next();
 }
 
+export function requireAdmin(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+) {
+  if (!req.user) {
+    return res.status(401).json({ error: "Autenticação obrigatória." });
+  }
+
+  if (req.user.role !== "ADMIN") {
+    return res.status(403).json({
+      error: "Acesso negado. Esta funcionalidade é restrita ao Administrador (ADMIN).",
+    });
+  }
+
+  next();
+}
+

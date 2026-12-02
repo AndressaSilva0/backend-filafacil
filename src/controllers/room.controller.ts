@@ -7,8 +7,8 @@ export const roomSchema = z.object({
   name: z.string().min(1, "O nome da sala é obrigatório."),
   label: z.string().optional(),
   defaultService: z.string().optional(),
-  assignedProfessional: z.string().optional(),
-  assignedUserId: z.string().optional(),
+  assignedProfessional: z.string().optional().nullable(),
+  assignedUserId: z.string().optional().nullable(),
 });
 
 export class RoomController {
@@ -56,20 +56,33 @@ export class RoomController {
     }
   }
 
+  static async deleteRoom(req: Request, res: Response) {
+    try {
+      const id = String(req.params.id);
+      const result = await RoomService.deleteRoom(id);
+      res.json(result);
+    } catch (error: any) {
+      res.status(400).json({ error: error.message });
+    }
+  }
+
   static async assignProfessional(req: AuthenticatedRequest, res: Response) {
     try {
       const id = String(req.params.id);
-      const userId = req.body.userId || req.user?.userId;
+      const userId = req.body.userId === null ? null : (req.body.userId || undefined);
+      const professionalName =
+        req.body.professionalName === null
+          ? null
+          : req.body.professionalName !== undefined
+          ? req.body.professionalName
+          : undefined;
 
-      if (!userId) {
-        return res.status(400).json({ error: "ID do profissional/operador é obrigatório." });
-      }
-
-      const professionalName = req.body.professionalName || req.user?.name;
       const room = await RoomService.assignProfessional(id, userId, professionalName);
 
       res.json({
-        message: `Profissional ${room.assignedProfessional} vinculado à sala ${room.name}!`,
+        message: room.assignedProfessional
+          ? `Profissional ${room.assignedProfessional} vinculado à sala ${room.name}!`
+          : `Profissional desvinculado da sala ${room.name}!`,
         room,
       });
     } catch (error: any) {
