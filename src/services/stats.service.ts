@@ -2,14 +2,14 @@ import { prisma } from "../config/prisma";
 import { QueueStatus, Priority, ServiceType } from "@prisma/client";
 import { generateReportPdf, ReportPdfData } from "../utils/pdfExport";
 import { toCsvString } from "../utils/csvExport";
+import { getBrazilDayRange } from "../utils/date";
 
 export class StatsService {
   /**
    * Métricas do Dashboard em Tempo Real
    */
   static async getDashboardMetrics() {
-    const todayStart = new Date();
-    todayStart.setHours(0, 0, 0, 0);
+    const { start: todayStart } = getBrazilDayRange();
 
     const [waitingTickets, inAttendanceTickets, attendedToday, absentToday, activeRooms] =
       await Promise.all([
@@ -76,15 +76,15 @@ export class StatsService {
    * Relatórios Analíticos por Período (today | week | month)
    */
   static async getPeriodReport(period: "today" | "week" | "month" = "month") {
-    const startDate = new Date();
-    startDate.setHours(0, 0, 0, 0);
+    const { start: todayStart } = getBrazilDayRange();
+    const startDate = new Date(todayStart);
 
     if (period === "today") {
-      // startDate é hoje às 00:00
+      // startDate é hoje às 00:00 BRT
     } else if (period === "week") {
-      startDate.setDate(startDate.getDate() - 7);
+      startDate.setUTCDate(startDate.getUTCDate() - 7);
     } else {
-      startDate.setDate(startDate.getDate() - 30);
+      startDate.setUTCDate(startDate.getUTCDate() - 30);
     }
 
     const [attendedList, absentCount, waitingCount] = await Promise.all([

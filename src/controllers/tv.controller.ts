@@ -82,6 +82,7 @@ export class TVController {
         const isUrg = t.priority === Priority.URGENTE;
 
         return {
+          id: t.id,
           code: t.code,
           priorityType: isUrg ? "urgente" : isPref ? "preferencial" : "normal",
           priorityLabel: t.priorityLabel || (isPref ? "PREFERENCIAL" : "NORMAL"),
@@ -89,7 +90,7 @@ export class TVController {
           details: `${t.serviceLabel || "Clínico Geral"} • ${t.room || "Consultório"}`,
           estimatedTime: isUrg
             ? "Imediato"
-            : `Previsto: ${estTime.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`,
+            : `Previsto: ${estTime.toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" })}`,
         };
       });
 

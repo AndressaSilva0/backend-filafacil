@@ -49,3 +49,39 @@ export function parseFlexibleDate(val?: any): Date | null {
 
   return null;
 }
+
+/**
+ * Retorna o início e o fim do dia no horário de Brasília (UTC-3),
+ * garantindo consistência mesmo quando o servidor roda em UTC (Render).
+ */
+export function getBrazilDayRange(referenceDate?: Date): { start: Date; end: Date } {
+  const ref = referenceDate ? new Date(referenceDate) : new Date();
+  const BRT_OFFSET_MS = 3 * 60 * 60 * 1000;
+
+  // Se referenceDate veio de parseFlexibleDate (00:00:00Z), usa o próprio dia calendário UTC como dia BRT
+  const isUtcMidnight =
+    referenceDate &&
+    ref.getUTCHours() === 0 &&
+    ref.getUTCMinutes() === 0 &&
+    ref.getUTCSeconds() === 0;
+
+  let year: number;
+  let month: number;
+  let day: number;
+
+  if (isUtcMidnight) {
+    year = ref.getUTCFullYear();
+    month = ref.getUTCMonth();
+    day = ref.getUTCDate();
+  } else {
+    const brtNow = new Date(ref.getTime() - BRT_OFFSET_MS);
+    year = brtNow.getUTCFullYear();
+    month = brtNow.getUTCMonth();
+    day = brtNow.getUTCDate();
+  }
+
+  // 00:00:00 BRT = 03:00:00 UTC do mesmo dia; 23:59:59.999 BRT = 02:59:59.999 UTC do dia seguinte
+  const start = new Date(Date.UTC(year, month, day, 3, 0, 0, 0));
+  const end = new Date(Date.UTC(year, month, day + 1, 2, 59, 59, 999));
+  return { start, end };
+}

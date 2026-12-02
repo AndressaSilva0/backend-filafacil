@@ -30,9 +30,9 @@ app.use(
   })
 );
 
-// Middleware para processar JSON e formulários
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+// Middleware para processar JSON e formulários (suporte a avatares Base64 comprimidos)
+app.use(express.json({ limit: "2mb" }));
+app.use(express.urlencoded({ extended: true, limit: "2mb" }));
 
 // Servir arquivos estáticos (uploads de avatares, fotos) com fallback
 app.use("/uploads", express.static(path.resolve(process.cwd(), "uploads")));

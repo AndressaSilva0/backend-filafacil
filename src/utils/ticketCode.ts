@@ -1,5 +1,6 @@
 import { Priority, ServiceType } from "@prisma/client";
 import { prisma } from "../config/prisma";
+import { getBrazilDayRange } from "./date";
 
 export interface PriorityInfo {
   priority: Priority;
@@ -74,28 +75,34 @@ export function resolvePriorityDetails(priorityInput?: string, conditionInput?: 
 
 /**
  * Gera código sequencial diário por prioridade (ex: URG-001, PRE-001, NOR-001)
+ * usando o dia de Brasília (UTC-3) e o maior número existente para evitar duplicatas.
  */
 export async function generateDailyTicketCode(prefix: string): Promise<string> {
-  const startOfDay = new Date();
-  startOfDay.setHours(0, 0, 0, 0);
+  const { start: startOfDay, end: endOfDay } = getBrazilDayRange();
 
-  const endOfDay = new Date();
-  endOfDay.setHours(23, 59, 59, 999);
-
-  // Conta quantas senhas com esse prefixo foram geradas hoje
-  const countToday = await prisma.ticket.count({
+  const ticketsToday = await prisma.ticket.findMany({
     where: {
       code: {
-        startsWith: prefix,
+        startsWith: `${prefix}-`,
       },
       createdAt: {
         gte: startOfDay,
         lte: endOfDay,
       },
     },
+    select: { code: true },
   });
 
-  const nextNumber = countToday + 1;
+  let maxNum = 0;
+  for (const t of ticketsToday) {
+    const parts = t.code.split("-");
+    const num = parseInt(parts[1] || "0", 10);
+    if (!isNaN(num) && num > maxNum) {
+      maxNum = num;
+    }
+  }
+
+  const nextNumber = maxNum + 1;
   return `${prefix}-${String(nextNumber).padStart(3, "0")}`;
 }
 

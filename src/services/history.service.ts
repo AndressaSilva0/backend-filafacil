@@ -2,7 +2,7 @@ import { prisma } from "../config/prisma";
 import { QueueStatus } from "@prisma/client";
 import { cleanCPF } from "../utils/cpf";
 import { resolveServiceType } from "../utils/ticketCode";
-import { parseFlexibleDate } from "../utils/date";
+import { parseFlexibleDate, getBrazilDayRange } from "../utils/date";
 import { toCsvString } from "../utils/csvExport";
 
 export class HistoryService {
@@ -42,29 +42,22 @@ export class HistoryService {
     // Filtro por período relativo (hoje | semana | mes) ou data específica / intervalo
     if (params.period && params.period !== "ALL") {
       const p = params.period.toLowerCase();
-      const now = new Date();
+      const { start: todayStart, end: todayEnd } = getBrazilDayRange();
       if (p === "hoje" || p === "today") {
-        const start = new Date(now);
-        start.setHours(0, 0, 0, 0);
-        const end = new Date(now);
-        end.setHours(23, 59, 59, 999);
-        where.createdAt = { gte: start, lte: end };
+        where.createdAt = { gte: todayStart, lte: todayEnd };
       } else if (p === "semana" || p === "week") {
-        const start = new Date(now);
-        start.setDate(start.getDate() - 7);
+        const start = new Date(todayStart);
+        start.setUTCDate(start.getUTCDate() - 7);
         where.createdAt = { gte: start };
       } else if (p === "mes" || p === "month") {
-        const start = new Date(now);
-        start.setDate(start.getDate() - 30);
+        const start = new Date(todayStart);
+        start.setUTCDate(start.getUTCDate() - 30);
         where.createdAt = { gte: start };
       }
     } else if (params.date) {
       const parsedDate = parseFlexibleDate(params.date);
       if (parsedDate) {
-        const start = new Date(parsedDate);
-        start.setHours(0, 0, 0, 0);
-        const end = new Date(parsedDate);
-        end.setHours(23, 59, 59, 999);
+        const { start, end } = getBrazilDayRange(parsedDate);
         where.createdAt = { gte: start, lte: end };
       }
     } else if (params.startDate || params.endDate) {

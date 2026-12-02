@@ -7,7 +7,7 @@ import {
 } from "../utils/ticketCode";
 import { generateThermalReceipt } from "../utils/qrCode";
 import { cleanCPF, formatCPF } from "../utils/cpf";
-import { parseFlexibleDate } from "../utils/date";
+import { parseFlexibleDate, getBrazilDayRange } from "../utils/date";
 import {
   emitTicketCalled,
   emitTicketStatusUpdated,
@@ -266,14 +266,11 @@ export class TicketService {
       where.professional = { contains: params.doctor, mode: "insensitive" };
     }
 
-    // Filtro por data (avalia tanto createdAt quanto scheduledAt do agendamento)
+    // Filtro por data (avalia tanto createdAt quanto scheduledAt do agendamento em BRT)
     if (params.date) {
       const parsedDate = parseFlexibleDate(params.date);
       if (parsedDate) {
-        const dayStart = new Date(parsedDate);
-        dayStart.setHours(0, 0, 0, 0);
-        const dayEnd = new Date(parsedDate);
-        dayEnd.setHours(23, 59, 59, 999);
+        const { start: dayStart, end: dayEnd } = getBrazilDayRange(parsedDate);
 
         where.AND = [
           ...(where.AND || []),
