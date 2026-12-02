@@ -67,6 +67,15 @@ async function runTests() {
     if (res.status !== 200 || data.status !== "ok") throw new Error("Healthcheck falhou");
   });
 
+  // 2b. Lista de UBS de Imperatriz-MA
+  await assert("GET /api/units retorna lista oficial com >= 42 UBS de Imperatriz-MA", async () => {
+    const res = await fetch(`${baseUrl}/api/units`);
+    const data = await res.json();
+    if (res.status !== 200 || !Array.isArray(data) || data.length < 42) {
+      throw new Error(`Esperava >= 42 UBS, recebeu ${Array.isArray(data) ? data.length : typeof data}`);
+    }
+  });
+
   function generateRandomValidCPF(): string {
     const n = Array.from({ length: 9 }, () => Math.floor(Math.random() * 10));
     let d1 = n.reduce((total, num, i) => total + num * (10 - i), 0) % 11;

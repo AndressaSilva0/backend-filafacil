@@ -10,6 +10,7 @@ import tvRoutes from "./tv.routes";
 import statsRoutes from "./stats.routes";
 import historyRoutes from "./history.routes";
 import adminRoutes from "./admin.routes";
+import { IMPERATRIZ_UBS_LIST } from "../utils/units";
 
 const router = Router();
 
@@ -34,6 +35,7 @@ router.get("/", (_req, res) => {
       stats: "/api/stats",
       history: "/api/history",
       admin: "/api/admin",
+      units: "/api/units",
     },
   });
 });
@@ -78,5 +80,10 @@ router.use("/api/tv", tvRoutes);
 router.use("/api/stats", statsRoutes);
 router.use("/api/history", historyRoutes);
 router.use("/api/admin", adminRoutes);
+
+// Lista oficial de Unidades Básicas de Saúde de Imperatriz - MA
+router.get("/api/units", (_req, res) => {
+  res.json(IMPERATRIZ_UBS_LIST);
+});
 
 export default router;
