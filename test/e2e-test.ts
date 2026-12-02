@@ -508,12 +508,21 @@ async function runTests() {
   });
 
   await assert("Stats: Exportação consolidada em PDF (GET /api/stats/export?format=pdf)", async () => {
-    const res = await fetch(`${baseUrl}/api/stats/export?format=pdf`);
+    const res = await fetch(`${baseUrl}/api/stats/export?format=pdf&period=week`);
     if (res.status !== 200 || res.headers.get("content-type") !== "application/pdf") {
       throw new Error("Exportação PDF falhou");
     }
     const buffer = await res.arrayBuffer();
     if (buffer.byteLength < 100) throw new Error("Buffer PDF gerado está vazio");
+  });
+
+  await assert("Stats: Exportação detalhada em CSV (GET /api/stats/export?format=csv)", async () => {
+    const res = await fetch(`${baseUrl}/api/stats/export?format=csv&period=week`);
+    if (res.status !== 200 || !res.headers.get("content-type")?.includes("csv")) {
+      throw new Error("Exportação CSV do relatório falhou");
+    }
+    const text = await res.text();
+    if (!text.trim()) throw new Error("CSV do relatório veio vazio");
   });
 
   // 13. Histórico e Linha do Tempo

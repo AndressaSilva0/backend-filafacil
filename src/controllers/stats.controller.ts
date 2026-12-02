@@ -13,8 +13,19 @@ export class StatsController {
 
   static async getReports(req: Request, res: Response) {
     try {
-      const period = (req.query.period as "today" | "week" | "month") || "month";
-      const report = await StatsService.getPeriodReport(period);
+      const period = (req.query.period as "today" | "week" | "month" | "custom") || "month";
+      const startDate = req.query.startDate ? String(req.query.startDate) : undefined;
+      const endDate = req.query.endDate ? String(req.query.endDate) : undefined;
+      const specialty = req.query.specialty ? String(req.query.specialty) : undefined;
+      const room = req.query.room ? String(req.query.room) : undefined;
+
+      const report = await StatsService.getPeriodReport({
+        period,
+        startDate,
+        endDate,
+        specialty,
+        room,
+      });
       res.json(report);
     } catch (error: any) {
       res.status(500).json({ error: error.message });
@@ -23,11 +34,17 @@ export class StatsController {
 
   static async exportReport(req: Request, res: Response) {
     try {
-      const period = (req.query.period as "today" | "week" | "month") || "month";
+      const period = (req.query.period as "today" | "week" | "month" | "custom") || "month";
+      const startDate = req.query.startDate ? String(req.query.startDate) : undefined;
+      const endDate = req.query.endDate ? String(req.query.endDate) : undefined;
+      const specialty = req.query.specialty ? String(req.query.specialty) : undefined;
+      const room = req.query.room ? String(req.query.room) : undefined;
       const format = (req.query.format as "pdf" | "csv") || "pdf";
 
+      const filterParams = { period, startDate, endDate, specialty, room };
+
       if (format === "csv") {
-        const csv = await StatsService.exportReportCsv(period);
+        const csv = await StatsService.exportReportCsv(filterParams);
         res.setHeader("Content-Type", "text/csv; charset=utf-8");
         res.setHeader(
           "Content-Disposition",
@@ -37,7 +54,7 @@ export class StatsController {
       }
 
       // Default: PDF
-      const pdfBuffer = await StatsService.exportReportPdf(period);
+      const pdfBuffer = await StatsService.exportReportPdf(filterParams);
       res.setHeader("Content-Type", "application/pdf");
       res.setHeader(
         "Content-Disposition",
