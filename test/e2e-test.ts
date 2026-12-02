@@ -1,5 +1,6 @@
 import http from "http";
 import app from "../src/app";
+import { prisma } from "../src/config/prisma";
 import { Server } from "socket.io";
 import { initQueueSocket } from "../src/sockets/queue.socket";
 import { io as ClientIO } from "socket.io-client";
@@ -160,24 +161,17 @@ async function runTests() {
     }
   });
 
-  // 6. Pacientes: CADSUS Search e Criação
-  await assert("Patients: Busca integrada CADSUS (GET /api/patients/search?q=Maria)", async () => {
-    const res = await fetch(`${baseUrl}/api/patients/search?q=Maria`);
-    const data = await res.json();
-    if (res.status !== 200 || !Array.isArray(data) || data.length === 0) {
-      throw new Error("Busca CADSUS vazia");
-    }
-  });
-
+  // 6. Pacientes: Criação e Busca Unificada no Banco Real
   let createdPatientId = "";
+  const testPatientCpf = generateRandomValidCPF();
   await assert("Patients: Cadastro de novo cidadão (POST /api/patients)", async () => {
     const res = await fetch(`${baseUrl}/api/patients`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        name: "Antônio Ferreira Santos",
-        cpf: "847.219.004-91",
-        susCard: "700998844332211",
+        name: "Antônio Ferreira Santos Teste",
+        cpf: testPatientCpf,
+        susCard: `700998844${randomSuffix}1`,
         birthDate: "1940-06-12",
         phone: "(98) 98122-3344",
         specialCondition: "Idoso 80+",
@@ -189,8 +183,18 @@ async function runTests() {
     createdPatientId = data.patient.id;
   });
 
+  await assert("Patients: Busca unificada (GET /api/patients/search?q=Antônio)", async () => {
+    const res = await fetch(`${baseUrl}/api/patients/search?q=Ant%C3%B4nio`);
+    const data = await res.json();
+    if (res.status !== 200 || !Array.isArray(data) || data.length === 0) {
+      throw new Error("Busca de paciente cadastrado retornou vazia");
+    }
+  });
+
   // 7. Salas: Listagem e Associação de Profissional
   let testRoomId = "";
+  let originalRoomProfessional: string | null = null;
+  let originalRoomUserId: string | null = null;
   await assert("Rooms: Listar salas de atendimento (GET /api/rooms)", async () => {
     const res = await fetch(`${baseUrl}/api/rooms`);
     const data = await res.json();
@@ -198,6 +202,8 @@ async function runTests() {
       throw new Error("Nenhuma sala retornada");
     }
     testRoomId = data[0].id;
+    originalRoomProfessional = data[0].assignedProfessional || null;
+    originalRoomUserId = data[0].assignedUserId || null;
   });
 
   await assert("Rooms: Vincular profissional à sala (POST /api/rooms/:id/assign)", async () => {
@@ -221,6 +227,10 @@ async function runTests() {
   let urgTicketId = "";
   let preTicketId = "";
   let norTicketId = "";
+  let schedTicketId = "";
+  const createdTicketIds: string[] = [];
+  const createdPatientIds: string[] = [];
+  if (createdPatientId) createdPatientIds.push(createdPatientId);
 
   await assert("Tickets: Emissão de Senha URGENTE (POST /api/tickets)", async () => {
     const res = await fetch(`${baseUrl}/api/tickets`, {
@@ -238,6 +248,8 @@ async function runTests() {
       throw new Error("Falha ao emitir senha URGENTE com QR Code");
     }
     urgTicketId = data.ticket.id;
+    createdTicketIds.push(data.ticket.id);
+    if (data.ticket.patientId) createdPatientIds.push(data.ticket.patientId);
   });
 
   await assert("Tickets: Emissão de Senha PREFERENCIAL 80+ (POST /api/tickets)", async () => {
@@ -246,7 +258,7 @@ async function runTests() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         patientId: createdPatientId,
-        patientName: "Antônio Ferreira Santos",
+        patientName: "Antônio Ferreira Santos Teste",
         priority: "PREFERENCIAL",
         specialCondition: "Idoso 80+",
         service: "Clínico Geral",
@@ -257,6 +269,8 @@ async function runTests() {
       throw new Error("Falha ao emitir senha PREFERENCIAL 80+ com peso 3");
     }
     preTicketId = data.ticket.id;
+    createdTicketIds.push(data.ticket.id);
+    if (data.ticket.patientId) createdPatientIds.push(data.ticket.patientId);
   });
 
   await assert("Tickets: Emissão de Senha CONVENCIONAL via /api/queue (POST /api/queue)", async () => {
@@ -274,6 +288,8 @@ async function runTests() {
       throw new Error("Falha ao emitir senha CONVENCIONAL via rota /api/queue");
     }
     norTicketId = data.ticket.id;
+    createdTicketIds.push(data.ticket.id);
+    if (data.ticket.patientId) createdPatientIds.push(data.ticket.patientId);
   });
 
   await assert("Tickets: Emissão com data e horário agendado (POST /api/tickets)", async () => {
@@ -292,6 +308,9 @@ async function runTests() {
     if (res.status !== 201 || !data.ticket.scheduledAt) {
       throw new Error("Falha ao registrar ticket com data/horário agendado");
     }
+    schedTicketId = data.ticket.id;
+    createdTicketIds.push(data.ticket.id);
+    if (data.ticket.patientId) createdPatientIds.push(data.ticket.patientId);
   });
 
   // 9. Fila de Espera Legal do SUS Ordenada
@@ -504,6 +523,32 @@ async function runTests() {
     }
     console.log(`    Eventos capturados pelo cliente Socket.IO: ${[...new Set(receivedEvents)].join(", ")}`);
   });
+
+  // 17. Limpeza automática dos registros efêmeros criados nesta execução de teste
+  try {
+    if (testRoomId) {
+      await prisma.room.update({
+        where: { id: testRoomId },
+        data: {
+          assignedProfessional: originalRoomProfessional,
+          assignedUserId: originalRoomUserId,
+        },
+      });
+    }
+    if (createdTicketIds.length > 0) {
+      await prisma.ticket.deleteMany({ where: { id: { in: createdTicketIds } } });
+    }
+    if (createdPatientIds.length > 0) {
+      await prisma.patient.deleteMany({ where: { id: { in: createdPatientIds } } });
+    }
+    if (operatorId) {
+      await prisma.user.deleteMany({ where: { id: operatorId } });
+    }
+  } catch (cleanupErr) {
+    console.warn("⚠️ Aviso durante limpeza de dados de teste:", cleanupErr);
+  } finally {
+    await prisma.$disconnect();
+  }
 
   socketClient.disconnect();
   if (server) {

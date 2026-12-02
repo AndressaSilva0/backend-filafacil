@@ -3,100 +3,42 @@ import { cleanCPF, formatCPF } from "../utils/cpf";
 import { resolvePriorityDetails } from "../utils/ticketCode";
 import { parseFlexibleDate } from "../utils/date";
 
-// Base simulada do CADSUS Nacional para auto-completar na recepção se ainda não gravado no posto local
-const CADSUS_MOCK_CITIZENS = [
-  {
-    name: "Maria Helena Cavalcanti",
-    cpf: "489.201.782-90",
-    susCard: "702409188320019",
-    birthDate: "1958-05-14T00:00:00.000Z",
-    phone: "(98) 98844-1290",
-    specialCondition: "Idoso 60+",
-  },
-  {
-    name: "Benedita Souza Costa",
-    cpf: "389.220.198-10",
-    susCard: "892441029810001",
-    birthDate: "1942-02-18T00:00:00.000Z",
-    phone: "(98) 98711-2233",
-    specialCondition: "Idoso 80+",
-  },
-  {
-    name: "Juliana Mendes Rocha",
-    cpf: "512.774.920-33",
-    susCard: "712982311020049",
-    birthDate: "1997-09-12T00:00:00.000Z",
-    phone: "(98) 99123-4567",
-    specialCondition: "Gestante",
-  },
-  {
-    name: "Carlos Eduardo Silveira",
-    cpf: "612.339.401-22",
-    susCard: "104992838400119",
-    birthDate: "1988-06-25T00:00:00.000Z",
-    phone: "(98) 98144-8899",
-    specialCondition: "Convencional",
-  },
-  {
-    name: "Lucas Gabriel Ferreira",
-    cpf: "194.882.341-45",
-    susCard: "819233010002199",
-    birthDate: "1992-03-10T00:00:00.000Z",
-    phone: "(98) 99199-0011",
-    specialCondition: "PCD",
-  },
-];
-
 export class PatientService {
   /**
-   * Busca unificada por CPF, CNS ou Nome (incluindo base CADSUS)
+   * Busca unificada por CPF, CNS ou Nome no banco de dados real
    */
   static async searchCitizens(query: string) {
     const raw = (query || "").trim();
     if (!raw) return [];
 
     const digits = cleanCPF(raw);
-    const formatted = formatCPF(digits);
+    const formatted = digits ? formatCPF(digits) : "";
 
-    // 1. Busca no banco de dados local
-    const localPatients = await prisma.patient.findMany({
-      where: {
-        OR: [
-          { name: { contains: raw, mode: "insensitive" } },
-          { cpf: { contains: raw } },
-          { cpf: { contains: digits } },
-          { cpf: { contains: formatted } },
-          { susCard: { contains: raw } },
-          { susCard: { contains: digits } },
-        ],
-      },
-      take: 10,
-    });
+    const orConditions: any[] = [
+      { name: { contains: raw, mode: "insensitive" } },
+      { cpf: { contains: raw } },
+      { susCard: { contains: raw } },
+    ];
 
-    if (localPatients.length > 0) {
-      return localPatients.map((p) => ({
-        ...p,
-        source: "LOCAL_DATABASE",
-      }));
+    if (digits) {
+      orConditions.push({ cpf: { contains: digits } });
+      orConditions.push({ susCard: { contains: digits } });
+    }
+    if (formatted) {
+      orConditions.push({ cpf: { contains: formatted } });
     }
 
-    // 2. Simulação CADSUS caso não encontrado no banco local
-    const cadsusMatches = CADSUS_MOCK_CITIZENS.filter((c) => {
-      const matchName = c.name.toLowerCase().includes(raw.toLowerCase());
-      const matchCpf = cleanCPF(c.cpf).includes(digits) || c.cpf.includes(raw);
-      const matchSus = c.susCard.includes(digits) || c.susCard.includes(raw);
-      return matchName || matchCpf || matchSus;
+    const localPatients = await prisma.patient.findMany({
+      where: {
+        OR: orConditions,
+      },
+      take: 10,
+      orderBy: { name: "asc" },
     });
 
-    return cadsusMatches.map((c) => ({
-      id: `cadsus-${cleanCPF(c.cpf)}`,
-      name: c.name,
-      cpf: c.cpf,
-      susCard: c.susCard,
-      birthDate: new Date(c.birthDate),
-      phone: c.phone,
-      specialCondition: c.specialCondition,
-      source: "CADSUS_INTEGRATION",
+    return localPatients.map((p) => ({
+      ...p,
+      source: "LOCAL_DATABASE",
     }));
   }
 

@@ -44,7 +44,7 @@ export class StatsService {
     });
 
     const averageWaitMinutes =
-      attendedToday.length > 0 ? Math.round(totalWaitMs / attendedToday.length) : 12;
+      attendedToday.length > 0 ? Math.round(totalWaitMs / attendedToday.length) : 0;
 
     const totalScheduledToday = attendedToday.length + absentToday + waitingTickets.length;
     const absenteeismRate =
@@ -58,12 +58,12 @@ export class StatsService {
       totalAttendedToday: attendedToday.length,
       totalAbsentToday: absentToday,
       totalInConsultation: inAttendanceTickets,
-      activeRooms: Math.max(activeRooms, 4),
+      activeRooms,
       averageWaitMinutes,
       susTargetMinutes: targetMinutes,
       isSusTargetMet: isTargetMet,
       absenteeismRate: Number(absenteeismRate.toFixed(1)),
-      punctualityPercent: isTargetMet ? 94 : 76,
+      punctualityPercent: totalScheduledToday > 0 ? (isTargetMet ? 94 : 76) : 0,
       byPriority: {
         URGENTE: waitingTickets.filter((t) => t.priority === Priority.URGENTE).length,
         PREFERENCIAL: waitingTickets.filter((t) => t.priority === Priority.PREFERENCIAL).length,
@@ -173,7 +173,7 @@ export class StatsService {
       totalWait += t.waitTimeMinutes || 0;
     });
     const averageWaitMinutes =
-      attendedList.length > 0 ? Math.round(totalWait / attendedList.length) : 14;
+      attendedList.length > 0 ? Math.round(totalWait / attendedList.length) : 0;
 
     const totalAll = totalAttended + absentCount;
     const absenteeismRate = totalAll > 0 ? (absentCount / totalAll) * 100 : 0;
