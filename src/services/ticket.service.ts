@@ -25,6 +25,7 @@ export class TicketService {
     cpf?: string;
     cartaoSus?: string;
     birthDate?: string | Date;
+    age?: number;
     phone?: string;
     priority?: string;
     specialCondition?: string;
@@ -74,8 +75,9 @@ export class TicketService {
 
     const priorityInfo = resolvePriorityDetails(data.priority, data.specialCondition);
     const serviceInfo = resolveServiceType(data.service);
+    const parsedInputBirthDate = parseFlexibleDate(data.birthDate);
 
-    // 2. Se não existir, cadastra paciente
+    // 2. Se não existir, cadastra paciente com os dados informados
     if (!patient) {
       if (!name) {
         throw new Error("Nome do paciente é obrigatório para emissão de senha.");
@@ -86,24 +88,44 @@ export class TicketService {
           name,
           cpf: formattedCpf,
           susCard: cleanedSus,
-          birthDate: parseFlexibleDate(data.birthDate),
+          birthDate: parsedInputBirthDate,
           phone: data.phone,
           priority: priorityInfo.priority,
           priorityLabel: priorityInfo.priorityLabel,
           specialCondition: data.specialCondition,
         },
       });
+    } else {
+      // Se paciente já existia sem data de nascimento ou telefone e foram enviados agora, complementa
+      const patchData: any = {};
+      if (!patient.birthDate && parsedInputBirthDate) patchData.birthDate = parsedInputBirthDate;
+      if (!patient.phone && data.phone) patchData.phone = data.phone;
+      if (Object.keys(patchData).length > 0) {
+        patient = await prisma.patient.update({
+          where: { id: patient.id },
+          data: patchData,
+        });
+      }
     }
 
     // 3. Gera código sequencial diário (URG-001, PRE-001, NOR-001)
     const code = await generateDailyTicketCode(priorityInfo.prefix);
 
-    // Calcula idade aproximada se tiver data de nascimento
-    let age: number | undefined = undefined;
-    if (patient.birthDate) {
-      const birth = new Date(patient.birthDate);
-      const diffMs = Date.now() - birth.getTime();
-      age = Math.floor(diffMs / (1000 * 60 * 60 * 24 * 365.25));
+    const effectiveBirthDate = parsedInputBirthDate || patient.birthDate;
+
+    // Calcula idade exata se tiver data de nascimento, ou usa age enviado diretamente
+    let age: number | undefined = typeof data.age === "number" && !isNaN(data.age) ? data.age : undefined;
+    if (effectiveBirthDate) {
+      const birth = new Date(effectiveBirthDate);
+      const now = new Date();
+      let calcAge = now.getUTCFullYear() - birth.getUTCFullYear();
+      const monthDiff = now.getUTCMonth() - birth.getUTCMonth();
+      if (monthDiff < 0 || (monthDiff === 0 && now.getUTCDate() < birth.getUTCDate())) {
+        calcAge--;
+      }
+      if (calcAge >= 0 && calcAge <= 130) {
+        age = calcAge;
+      }
     }
 
     // 4. Processa data e horário selecionado no calendário e agendamento
@@ -153,8 +175,8 @@ export class TicketService {
         patientName: patient.name,
         cpf: patient.cpf,
         cartaoSus: patient.susCard,
-        birthDate: patient.birthDate,
-        phone: patient.phone,
+        birthDate: effectiveBirthDate,
+        phone: data.phone || patient.phone,
         age,
         priority: priorityInfo.priority,
         priorityWeight: priorityInfo.priorityWeight,

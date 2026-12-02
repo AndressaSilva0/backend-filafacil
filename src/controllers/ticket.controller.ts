@@ -7,11 +7,14 @@ export const createTicketSchema = z.object({
   patientId: z.string().optional(),
   patientName: z.string().min(2, "Nome do paciente é obrigatório.").optional(),
   name: z.string().optional(), // alias para patientName
-  cpf: z.string().optional(),
-  cartaoSus: z.string().optional(),
-  susCard: z.string().optional(), // alias
-  birthDate: z.string().optional(),
-  phone: z.string().optional(),
+  cpf: z.string().optional().nullable(),
+  cartaoSus: z.string().optional().nullable(),
+  susCard: z.string().optional().nullable(), // alias
+  cns: z.string().optional().nullable(), // alias
+  birthDate: z.string().optional().nullable(),
+  dataNascimento: z.string().optional().nullable(), // alias
+  age: z.coerce.number().int().min(0).max(130).optional().nullable(),
+  phone: z.string().optional().nullable(),
   priority: z.string().optional(),
   specialCondition: z.string().optional(),
   service: z.string().optional(),
@@ -35,8 +38,9 @@ export class TicketController {
         patientId: body.patientId,
         patientName: body.patientName || body.name,
         cpf: body.cpf,
-        cartaoSus: body.cartaoSus || body.susCard,
-        birthDate: body.birthDate,
+        cartaoSus: body.cartaoSus || body.susCard || body.cns,
+        birthDate: body.birthDate || body.dataNascimento,
+        age: body.age !== undefined && body.age !== null && body.age !== "" ? Number(body.age) : undefined,
         phone: body.phone,
         priority: body.priority,
         specialCondition: body.specialCondition,

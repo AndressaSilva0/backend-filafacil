@@ -38,17 +38,22 @@ export function resolvePriorityDetails(priorityInput?: string, conditionInput?: 
   // 3. Prioritários legais (60+, Gestante, Lactante, PCD, Criança de colo)
   if (
     normPrio.includes("PREF") ||
+    normPrio.includes("60") ||
     normCond.includes("60") ||
+    normPrio.includes("GESTANTE") ||
     normCond.includes("GESTANTE") ||
+    normPrio.includes("PCD") ||
     normCond.includes("PCD") ||
-    normCond.includes("LACTANTE") ||
-    normCond.includes("DEFICIENTE")
+    normPrio.includes("DEFICIENTE") ||
+    normCond.includes("DEFICIENTE") ||
+    normPrio.includes("LACTANTE") ||
+    normCond.includes("LACTANTE")
   ) {
     let label = "Prioritário";
-    if (normCond.includes("60")) label = "Prioritário (Idoso 60+)";
-    else if (normCond.includes("GESTANTE")) label = "Prioritário (Gestante)";
-    else if (normCond.includes("PCD") || normCond.includes("DEFICIENTE")) label = "Prioritário (PCD)";
-    else if (normCond.includes("LACTANTE")) label = "Prioritário (Lactante)";
+    if (normPrio.includes("60") || normCond.includes("60")) label = "Prioritário (Idoso 60+)";
+    else if (normPrio.includes("GESTANTE") || normCond.includes("GESTANTE")) label = "Prioritário (Gestante)";
+    else if (normPrio.includes("PCD") || normCond.includes("PCD") || normPrio.includes("DEFICIENTE") || normCond.includes("DEFICIENTE")) label = "Prioritário (PCD)";
+    else if (normPrio.includes("LACTANTE") || normCond.includes("LACTANTE")) label = "Prioritário (Lactante)";
 
     return {
       priority: Priority.PREFERENCIAL,
