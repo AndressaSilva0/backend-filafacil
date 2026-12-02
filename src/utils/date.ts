@@ -32,6 +32,16 @@ export function parseFlexibleDate(val?: any): Date | null {
       return isNaN(d.getTime()) ? null : d;
     }
 
+    // Formato compacto sem barras: DDMMAAAA (ex: 24051945)
+    const compactBrMatch = trimmed.match(/^(\d{2})(\d{2})(\d{4})$/);
+    if (compactBrMatch) {
+      const day = Number(compactBrMatch[1]);
+      const month = Number(compactBrMatch[2]) - 1;
+      const year = Number(compactBrMatch[3]);
+      const d = new Date(Date.UTC(year, month, day));
+      return isNaN(d.getTime()) ? null : d;
+    }
+
     // Formato ISO: AAAA-MM-DD
     const isoMatch = trimmed.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})$/);
     if (isoMatch) {
