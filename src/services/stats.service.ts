@@ -244,7 +244,7 @@ export class StatsService {
       avgWaitMinutes: r.count > 0 ? Math.round(r.totalWait / r.count) : 0,
     }));
 
-    // 4. Distribuição do fluxo por faixa horária (07h às 17h no horário de Brasília)
+    // 4. Distribuição do fluxo por faixa horária (baseline diurno + horários estendidos em BRT)
     const hoursCount: Record<string, number> = {
       "07:00": 0,
       "08:00": 0,
@@ -266,17 +266,17 @@ export class StatsService {
         hour: "2-digit",
         hour12: false,
       });
-      const h = parseInt(brtHourStr, 10);
+      const h = parseInt(brtHourStr, 10) % 24;
       const hourKey = `${String(h).padStart(2, "0")}:00`;
-      if (hoursCount[hourKey] !== undefined) {
-        hoursCount[hourKey]++;
-      }
+      hoursCount[hourKey] = (hoursCount[hourKey] || 0) + 1;
     });
 
-    const hourlyDistribution = Object.entries(hoursCount).map(([hour, count]) => ({
-      hour,
-      count,
-    }));
+    const hourlyDistribution = Object.entries(hoursCount)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([hour, count]) => ({
+        hour,
+        count,
+      }));
 
     // 5. Tempos médios
     let totalWait = 0;
