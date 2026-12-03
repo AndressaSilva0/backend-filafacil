@@ -256,7 +256,11 @@ function truncateText(text: string, maxLen: number): string {
 export function generateReportPdf(data: ReportPdfData): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     try {
-      const doc = new PDFDocument({ margin: 40, size: "A4", bufferPages: true });
+      const doc = new PDFDocument({
+        margins: { top: 32, bottom: 20, left: 40, right: 40 },
+        size: "A4",
+        bufferPages: true,
+      });
       const buffers: Buffer[] = [];
 
       doc.on("data", (chunk: Buffer) => buffers.push(chunk));
@@ -634,13 +638,17 @@ export function generateReportPdf(data: ReportPdfData): Promise<Buffer> {
 
       // ================== RODAPÉ PAGINADO EM TODAS AS PÁGINAS ==================
       const pageRange = doc.bufferedPageRange();
-      for (let i = pageRange.start; i < pageRange.start + pageRange.count; i++) {
+      const totalPages = pageRange.count;
+      for (let i = pageRange.start; i < pageRange.start + totalPages; i++) {
         doc.switchToPage(i);
+        const savedBottomMargin = doc.page.margins.bottom;
+        doc.page.margins.bottom = 0;
+
         doc
           .strokeColor("#e2e8f0")
           .lineWidth(0.6)
-          .moveTo(PAGE_LEFT, 795)
-          .lineTo(PAGE_LEFT + PAGE_WIDTH, 795)
+          .moveTo(PAGE_LEFT, 782)
+          .lineTo(PAGE_LEFT + PAGE_WIDTH, 782)
           .stroke();
 
         doc
@@ -650,7 +658,7 @@ export function generateReportPdf(data: ReportPdfData): Promise<Buffer> {
           .text(
             "FilaFácil UBS • Sistema de Acolhimento & Triagem SUS (Imperatriz - MA)",
             PAGE_LEFT,
-            802,
+            790,
             { width: 370, lineBreak: false }
           );
         doc
@@ -658,11 +666,13 @@ export function generateReportPdf(data: ReportPdfData): Promise<Buffer> {
           .fontSize(7.8)
           .fillColor("#475569")
           .text(
-            `Página ${i + 1} de ${pageRange.count}`,
+            `Página ${i + 1} de ${totalPages}`,
             PAGE_LEFT + 380,
-            802,
+            790,
             { width: 135, align: "right", lineBreak: false }
           );
+
+        doc.page.margins.bottom = savedBottomMargin;
       }
 
       doc.end();
